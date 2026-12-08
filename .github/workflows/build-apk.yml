@@ -58,14 +58,7 @@ jobs:
           arch: x86_64
           target: google_apis
           disable-animations: true
-          script: |
-            set -euo pipefail
-            bash ./gradlew --no-daemon :app:connectedDebugAndroidTest
-            adb uninstall com.photoprivacy.guard || true
-            adb install PhotoPrivacyGuard.apk
-            adb shell am start -W -n com.photoprivacy.guard/.MainActivity | tee "$RUNNER_TEMP/guard-launch.txt"
-            grep -q 'Status: ok' "$RUNNER_TEMP/guard-launch.txt"
-            adb shell pidof com.photoprivacy.guard
+          script: bash tools/emulator-lite.sh
       - uses: actions/upload-artifact@v4
         with:
           name: PhotoPrivacyGuard-APK
