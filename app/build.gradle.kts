@@ -1,34 +1,31 @@
-plugins {
-    id("com.android.application")
-}
-
+plugins { id("com.android.application") }
+val withVision = providers.gradleProperty("guardVision").orNull == "true"
+val visionAbi = providers.gradleProperty("guardVisionAbi").orElse("arm64-v8a").get()
 android {
     namespace = "com.photoprivacy.guard"
-    compileSdk = 34
-
+    compileSdk = if (withVision) 35 else 34
     defaultConfig {
         applicationId = "com.photoprivacy.guard"
         minSdk = 26
         targetSdk = 34
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 2
+        versionName = "2.0-beta1"
+        testInstrumentationRunner = "com.photoprivacy.guard.GuardInstrumentation"
+        if (withVision) { ndk { abiFilters.add(visionAbi) } }
     }
-
-    buildTypes {
-        release {
-            isMinifyEnabled = false
-            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-        }
+    sourceSets.getByName("main") {
+        java.srcDir(if (withVision) "src/vision/java" else "src/lite/java")
+        if (withVision) assets.srcDir("src/vision/assets")
     }
-    compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_17
-        targetCompatibility = JavaVersion.VERSION_17
-    }
+    sourceSets.getByName("androidTest") { java.srcDir(if (withVision) "src/visionAndroidTest/java" else "src/liteAndroidTest/java") }
+    if (withVision) { packaging { jniLibs { useLegacyPackaging = true } } }
+    buildTypes { release { isMinifyEnabled = true; isShrinkResources = true; proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro") } }
+    compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
 }
 
-dependencies {
-    implementation("androidx.appcompat:appcompat:1.6.1")
-    implementation("com.google.android.material:material:1.11.0")
-    implementation("androidx.exifinterface:exifinterface:1.3.7")
-    implementation("androidx.core:core:1.12.0")
+if (withVision) {
+    dependencies {
+        implementation("cz.adaptech.tesseract4android:tesseract4android:4.9.0")
+        implementation("com.google.zxing:core:3.5.3")
+    }
 }

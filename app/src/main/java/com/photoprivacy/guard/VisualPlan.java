@@ -1,0 +1,14 @@
+package com.photoprivacy.guard;
+
+import java.io.IOException;
+import java.util.*;
+/** Pure Java detection and geometry; OCR engine and drawing live in optional vision edition. */
+final class VisualPlan {
+    static final class Box {final int left,top,right,bottom;Box(int l,int t,int r,int b){left=l;top=t;right=r;bottom=b;}Box union(Box x){return new Box(Math.min(left,x.left),Math.min(top,x.top),Math.max(right,x.right),Math.max(bottom,x.bottom));}Box padded(int amount,int width,int height){return new Box(Math.max(0,left-amount),Math.max(0,top-amount),Math.min(width,right+amount),Math.min(height,bottom+amount));}boolean valid(){return left<right&&top<bottom;}}
+    static final class Line {final String text;final Box box;Line(String t,Box b){text=t;box=b;}}
+    static boolean sensitive(String text,Sanitizer.Rules rules)throws IOException{String normalized=text.replaceAll("[\\s\\p{Cntrl}]+"," ").trim();return !normalized.isEmpty()&&Sanitizer.redactText(normalized,new Sanitizer.Rules(false,rules.india,rules.dictionary)).removed>0;}
+    static List<Box> textBoxes(List<Line> lines,Sanitizer.Rules rules,int width,int height)throws IOException{if(lines.size()>2000)throw new IOException("Too many OCR regions");ArrayList<Box> output=new ArrayList<>();boolean[] matched=new boolean[lines.size()];for(int i=0;i<lines.size();i++){Line l=lines.get(i);if(sensitive(l.text,rules)){if(!l.box.valid())throw new IOException("Invalid OCR region");matched[i]=true;output.add(l.box.padded(Math.max(6,(l.box.bottom-l.box.top)/5),width,height));}}
+        for(int i=0;i+1<lines.size();i++){if(matched[i]||matched[i+1])continue;Line a=lines.get(i),b=lines.get(i+1);if(sensitive(a.text+" "+b.text,rules)){Box merged=a.box.union(b.box);if(!merged.valid())throw new IOException("Invalid OCR region");output.add(merged.padded(8,width,height));}}return output;}
+    /** ZXing's first three QR points are bottom-left, top-left, top-right finder centres. */
+    static Box qrBox(float[] x,float[] y,int width,int height)throws IOException{if(x.length<3||y.length<3)throw new IOException("QR bounds unavailable");for(int i=0;i<3;i++)if(!Float.isFinite(x[i])||!Float.isFinite(y[i]))throw new IOException("Invalid QR bounds");float fourthX=x[0]+x[2]-x[1],fourthY=y[0]+y[2]-y[1];double distance=Math.max(Math.hypot(x[0]-x[1],y[0]-y[1]),Math.hypot(x[2]-x[1],y[2]-y[1]));if(distance<1)throw new IOException("Invalid QR finder geometry");int padding=(int)Math.ceil(distance*0.55)+8;Box box=new Box((int)Math.floor(Math.min(fourthX,Math.min(x[0],Math.min(x[1],x[2])))),(int)Math.floor(Math.min(fourthY,Math.min(y[0],Math.min(y[1],y[2])))),(int)Math.ceil(Math.max(fourthX,Math.max(x[0],Math.max(x[1],x[2])))),(int)Math.ceil(Math.max(fourthY,Math.max(y[0],Math.max(y[1],y[2]))))).padded(padding,width,height);if(!box.valid())throw new IOException("QR region outside image");return box;}
+}

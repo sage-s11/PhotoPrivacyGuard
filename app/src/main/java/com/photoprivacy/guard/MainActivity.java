@@ -1,168 +1,47 @@
 package com.photoprivacy.guard;
 
-import android.content.Intent;
-import android.content.pm.PackageInfo;
+import android.app.*;
+import android.content.*;
 import android.content.pm.PackageManager;
-import android.graphics.Bitmap;
-import android.graphics.BitmapFactory;
-import android.graphics.ImageDecoder;
+import android.graphics.Color;
 import android.net.Uri;
-import android.os.Build;
 import android.os.Bundle;
-import android.widget.Button;
-import android.widget.TextView;
-import android.widget.Toast;
-import androidx.appcompat.app.AppCompatActivity;
-import androidx.core.content.FileProvider;
-import androidx.exifinterface.media.ExifInterface;
-import java.io.File;
-import java.io.FileOutputStream;
-import java.io.InputStream;
-import java.util.ArrayList;
+import android.provider.DocumentsContract;
+import android.view.*;
+import android.widget.*;
+import java.io.*;
+import java.util.*;
+import java.util.concurrent.*;
 
-public class MainActivity extends AppCompatActivity {
-    private TextView statusText;
-    private Button stripButton;
-    private Button shareButton;
-    private ArrayList<Uri> imageUris = new ArrayList<>();
-    private ArrayList<File> cleanedFiles = new ArrayList<>();
-
-    @Override
-    protected void onCreate(Bundle savedInstanceState) {
-        super.onCreate(savedInstanceState);
-        setContentView(R.layout.activity_main);
-
-        statusText = findViewById(R.id.statusText);
-        stripButton = findViewById(R.id.stripButton);
-        shareButton = findViewById(R.id.shareButton);
-
-        stripButton.setOnClickListener(v -> stripMetadata());
-        shareButton.setOnClickListener(v -> shareCleaned());
-        Button appsButton = findViewById(R.id.appsButton);
-        appsButton.setOnClickListener(v -> listPhotoAccessApps());
-
-        handleIncomingIntent(getIntent());
+public class MainActivity extends Activity {
+    static final int FILES=10,FOLDER=11;
+    final ExecutorService worker=Executors.newSingleThreadExecutor();
+    Prefs prefs; LinearLayout body; TextView status; Button forward; boolean busy=false; int route=-1;
+    final ArrayList<SafeFiles.Export> exports=new ArrayList<>();
+    protected int routeIndex(){return -1;}
+    @Override public void onCreate(Bundle b){super.onCreate(b);prefs=new Prefs(this);getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);getWindow().setStatusBarColor(0xff102b25);getWindow().setNavigationBarColor(0xff102b25);
+        Intent i=getIntent();route=routeIndex();
+        if(Intent.ACTION_SEND.equals(i.getAction())||Intent.ACTION_SEND_MULTIPLE.equals(i.getAction())){makeScreen("Private share","Preparing verified copies…");try{ArrayList<Uri> inputs=new ArrayList<>();if(Intent.ACTION_SEND.equals(i.getAction())){Uri u=i.getParcelableExtra(Intent.EXTRA_STREAM);if(u!=null)inputs.add(u);}else{ArrayList<Uri> a=i.getParcelableArrayListExtra(Intent.EXTRA_STREAM);if(a!=null)inputs.addAll(a);}if(inputs.isEmpty()&&i.getClipData()!=null)for(int k=0;k<i.getClipData().getItemCount();k++){Uri u=i.getClipData().getItemAt(k).getUri();if(u!=null)inputs.add(u);}process(inputs,route);}catch(RuntimeException ex){status.setText("Invalid incoming share. Nothing sent.");}}
+        else home();
     }
-
-    @Override
-    protected void onNewIntent(Intent intent) {
-        super.onNewIntent(intent);
-        handleIncomingIntent(intent);
-    }
-
-    private void handleIncomingIntent(Intent intent) {
-        imageUris.clear();
-        cleanedFiles.clear();
-        String action = intent.getAction();
-        String type = intent.getType();
-
-        if (Intent.ACTION_SEND.equals(action) && type != null && type.startsWith("image/")) {
-            Uri uri = intent.getParcelableExtra(Intent.EXTRA_STREAM);
-            if (uri != null) imageUris.add(uri);
-        } else if (Intent.ACTION_SEND_MULTIPLE.equals(action) && type != null && type.startsWith("image/")) {
-            ArrayList<Uri> uris = intent.getParcelableArrayListExtra(Intent.EXTRA_STREAM);
-            if (uris != null) imageUris.addAll(uris);
-        }
-
-        if (imageUris.isEmpty()) {
-            statusText.setText("Share-Time Photo Privacy Guard\n\nShare a photo to this app to check for location data and strip it before sharing further.\n\nAll processing stays on your device.");
-            stripButton.setEnabled(false);
-            shareButton.setEnabled(false);
-        } else {
-            checkExif();
-        }
-    }
-
-    private void checkExif() {
-        StringBuilder sb = new StringBuilder();
-        sb.append("Received ").append(imageUris.size()).append(" image(s).\n\n");
-        boolean hasGps = false;
-        for (Uri uri : imageUris) {
-            try (InputStream is = getContentResolver().openInputStream(uri)) {
-                ExifInterface exif = new ExifInterface(is);
-                String lat = exif.getAttribute(ExifInterface.TAG_GPS_LATITUDE);
-                String lon = exif.getAttribute(ExifInterface.TAG_GPS_LONGITUDE);
-                if (lat != null && lon != null) {
-                    hasGps = true;
-                    sb.append("• Location data found\n");
-                } else {
-                    sb.append("• No GPS found\n");
-                }
-            } catch (Exception e) {
-                sb.append("• Could not read EXIF\n");
-            }
-        }
-        statusText.setText(sb.toString());
-        stripButton.setEnabled(true);
-        shareButton.setEnabled(false);
-    }
-
-    private void stripMetadata() {
-        cleanedFiles.clear();
-        try {
-            for (Uri uri : imageUris) {
-                Bitmap bitmap;
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                    ImageDecoder.Source source = ImageDecoder.createSource(getContentResolver(), uri);
-                    bitmap = ImageDecoder.decodeBitmap(source);
-                } else {
-                    try (InputStream is = getContentResolver().openInputStream(uri)) {
-                        bitmap = BitmapFactory.decodeStream(is);
-                    }
-                }
-                File outFile = new File(getCacheDir(), "cleaned_" + System.currentTimeMillis() + ".jpg");
-                try (FileOutputStream fos = new FileOutputStream(outFile)) {
-                    bitmap.compress(Bitmap.CompressFormat.JPEG, 90, fos);
-                }
-                bitmap.recycle();
-                cleanedFiles.add(outFile);
-            }
-            statusText.setText("Metadata stripped from " + cleanedFiles.size() + " image(s).\nLocation and device info removed by re-encoding.\nReady to share.");
-            shareButton.setEnabled(true);
-            Toast.makeText(this, "Stripped successfully", Toast.LENGTH_SHORT).show();
-        } catch (Exception e) {
-            statusText.setText("Error stripping: " + e.getMessage());
-        }
-    }
-
-    private void shareCleaned() {
-        if (cleanedFiles.isEmpty()) return;
-        Intent shareIntent = new Intent();
-        if (cleanedFiles.size() == 1) {
-            shareIntent.setAction(Intent.ACTION_SEND);
-            Uri uri = FileProvider.getUriForFile(this, getPackageName() + ".fileprovider", cleanedFiles.get(0));
-            shareIntent.putExtra(Intent.EXTRA_STREAM, uri);
-            shareIntent.setType("image/jpeg");
-        } else {
-            shareIntent.setAction(Intent.ACTION_SEND_MULTIPLE);
-            ArrayList<Uri> uris = new ArrayList<>();
-            for (File f : cleanedFiles) {
-                uris.add(FileProvider.getUriForFile(this, getPackageName() + ".fileprovider", f));
-            }
-            shareIntent.putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris);
-            shareIntent.setType("image/*");
-        }
-        shareIntent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-        startActivity(Intent.createChooser(shareIntent, "Share cleaned photo(s)"));
-    }
-
-    private void listPhotoAccessApps() {
-        PackageManager pm = getPackageManager();
-        StringBuilder sb = new StringBuilder("Apps that requested photo access:\n\n");
-        try {
-            for (PackageInfo pi : pm.getInstalledPackages(PackageManager.GET_PERMISSIONS)) {
-                if (pi.requestedPermissions != null) {
-                    for (String perm : pi.requestedPermissions) {
-                        if (perm.contains("READ_MEDIA_IMAGES") || perm.contains("READ_EXTERNAL_STORAGE")) {
-                            sb.append("• ").append(pi.applicationInfo.loadLabel(pm)).append("\n");
-                            break;
-                        }
-                    }
-                }
-            }
-        } catch (Exception e) {
-            sb.append("Could not list apps: ").append(e.getMessage());
-        }
-        statusText.setText(sb.toString());
-    }
+    int dp(int n){return (int)(n*getResources().getDisplayMetrics().density+0.5f);}
+    void makeScreen(String title,String subtitle){ScrollView scroll=new ScrollView(this);scroll.setFillViewport(true);body=new LinearLayout(this);body.setOrientation(LinearLayout.VERTICAL);body.setPadding(dp(22),dp(24),dp(22),dp(24));body.setBackgroundColor(0xff102b25);scroll.addView(body);setContentView(scroll);label(title,28,0xffb8f2d5);label(subtitle,15,0xffd3e6df);}
+    TextView label(String text,int size,int color){TextView v=new TextView(this);v.setText(text);v.setTextSize(size);v.setTextColor(color);v.setPadding(0,dp(8),0,dp(6));body.addView(v,new LinearLayout.LayoutParams(-1,-2));return v;}
+    Button button(String text,Runnable action){Button v=new Button(this);v.setText(text);v.setAllCaps(false);v.setOnClickListener(w->action.run());body.addView(v,new LinearLayout.LayoutParams(-1,-2));return v;}
+    void heading(String s){label(s,19,0xffb8f2d5);}
+    void toggle(String text,boolean checked,java.util.function.Consumer<Boolean> change){Switch s=new Switch(this);s.setText(text);s.setTextColor(Color.WHITE);s.setPadding(0,dp(8),0,dp(8));s.setChecked(checked);s.setOnCheckedChangeListener((v,c)->change.accept(c));body.addView(s,new LinearLayout.LayoutParams(-1,-2));}
+    void home(){makeScreen("PhotoPrivacyGuard","Offline file privacy gateway · No network access");status=label("Select files or use Private share from another app. Original files are never modified.",15,Color.WHITE);button("Select files to inspect & share",()->{Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.setType("*/*");i.addCategory(Intent.CATEGORY_OPENABLE);i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE,true);startActivityForResult(i,FILES);});heading("Safe Files · Android document picker");label("Expose verified JPEG/PNG copies from a folder you choose. In another app's system document picker, choose PhotoPrivacyGuard. Only the first 500 immediate entries are listed; no native gallery interception. In Vision edition, enabled visual rules apply automatically here without interactive review.",14,0xffd3e6df);label(prefs.p.contains("tree")?"Folder connected":"No folder connected",14,Color.WHITE);button("Connect / change folder",()->{Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);startActivityForResult(i,FOLDER);});button("Disconnect folder",()->{disconnect();home();});heading("Optional privacy tools");label(VisionScan.available()?"Vision edition · offline Latin OCR and QR recognition included":"Lite edition · no OCR/QR model installed",13,0xffd3e6df);toggle("Technical support text sanitizer",prefs.diag(),v->prefs.p.edit().putBoolean("diagnostics",v).apply());label("OFF by default. Detect common credential patterns, emails and user paths in UTF-8 TXT / LOG / CSV, JSON, HAR and bounded diagnostic ZIP. Review required.",13,0xffd3e6df);toggle("India-specific text privacy",prefs.india(),v->prefs.p.edit().putBoolean("india",v).apply());label("OFF by default. Detect Aadhaar-like numbers, PAN, IFSC, UPI-like IDs, mobile, GSTIN and vehicle registration patterns in text. "+(VisionScan.available()?"Also scans images for recognized Latin-script identifiers and QR codes; review masks before sharing.":"Screenshot OCR and QR scanning require the optional Vision edition.")+"",13,0xffd3e6df);heading("Personal privacy dictionary");button("Edit protected terms",this::editDictionary);button("Delete dictionary",()->new AlertDialog.Builder(this).setMessage("Delete all protected terms and their encryption key?").setNegativeButton("Cancel",null).setPositiveButton("Delete",(d,w)->{try{prefs.clearDictionary();toast("Dictionary deleted");}catch(Exception e){toast("Could not delete dictionary");}}).show());heading("Destination-specific routes");toggle("Automatically open share chooser for verified images",prefs.p.getBoolean("quick_share",true),v->prefs.p.edit().putBoolean("quick_share",v).apply());label("Enable a separate share-menu entry and select its privacy policy. This does not intercept direct sharing from other apps.",14,0xffd3e6df);for(int i=0;i<Prefs.ROUTES.length;i++){final int k=i;ComponentName c=new ComponentName(this,getPackageName()+"."+Prefs.ALIASES[i]);boolean enabled=getPackageManager().getComponentEnabledSetting(c)==PackageManager.COMPONENT_ENABLED_STATE_ENABLED;toggle("Private → "+Prefs.ROUTES[i],enabled,v->{getPackageManager().setComponentEnabledSetting(c,v?PackageManager.COMPONENT_ENABLED_STATE_ENABLED:PackageManager.COMPONENT_ENABLED_STATE_DISABLED,PackageManager.DONT_KILL_APP);});button("Policy: "+Prefs.POLICIES[prefs.policy(k)],()->choosePolicy(k));}heading("Storage & limitations");button("Clear verified export cache",()->new AlertDialog.Builder(this).setMessage("Previously shared links may stop working. Clear all cached copies?").setNegativeButton("Cancel",null).setPositiveButton("Clear",(d,w)->{try{synchronized(SafeFiles.LOCK){SafeFiles.purge(this,true);}toast("Cache cleared");}catch(IOException e){toast("Could not clear cache");}}).show());label("Supports JPEG and static PNG without recompression. Optional text / JSON / HAR / ZIP tools are heuristic. No PDF, Office, video, HEIC or animated media support. Diagnostic ZIP only supports the listed formats and flattens paths. Colour profiles may be removed. Visible content and steganography are not verified. 12 MiB per image, 2 MiB per text, 20 files per batch. Cached exports are purged on later use after 24 hours.",13,0xffd3e6df);}
+    void choosePolicy(int k){new AlertDialog.Builder(this).setTitle(Prefs.ROUTES[k]+" privacy policy").setSingleChoiceItems(Prefs.POLICIES,prefs.policy(k),(d,w)->{prefs.p.edit().putInt("policy_"+k,w).apply();d.dismiss();home();}).setNegativeButton("Cancel",null).show();}
+    void editDictionary(){try{EditText edit=new EditText(this);edit.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE|android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);edit.setImeOptions(android.view.inputmethod.EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING);edit.setText(String.join("\n",prefs.dictionary()));edit.setHint("One term per line");new AlertDialog.Builder(this).setTitle("Protected terms · stored encrypted").setMessage("Up to 20 terms (3–128 characters). Terms are redacted from UTF-8 text and checked as byte patterns in image outputs. Image OCR is available only in the optional Vision edition. Your chosen keyboard may access what you type. Enabling a dictionary permits plain-text redaction even if both optional modules are off.").setView(edit).setNegativeButton("Cancel",null).setPositiveButton("Save",(d,w)->{try{prefs.saveDictionary(edit.getText().toString());toast("Dictionary saved");}catch(Exception e){toast("Dictionary not saved: "+(e instanceof IllegalArgumentException?e.getMessage():"encryption unavailable"));}}).show();}catch(Exception e){toast("Dictionary unavailable; delete it to reset");}}
+    void notifyRoots(){getContentResolver().notifyChange(DocumentsContract.buildRootsUri(SafeFiles.DOC_AUTH),null);getContentResolver().notifyChange(DocumentsContract.buildChildDocumentsUri(SafeFiles.DOC_AUTH,PrivacyDocuments.ROOT_DOC),null);}
+    void disconnect(){String old=prefs.p.getString("tree","");prefs.p.edit().remove("tree").commit();if(!old.isEmpty())try{getContentResolver().releasePersistableUriPermission(Uri.parse(old),Intent.FLAG_GRANT_READ_URI_PERMISSION);}catch(Exception ignored){}notifyRoots();}
+    @Override protected void onActivityResult(int req,int result,Intent data){super.onActivityResult(req,result,data);if(result!=RESULT_OK||data==null)return;if(req==FOLDER){Uri uri=data.getData();try{if(!SafeFiles.allowedUri(uri)||!DocumentsContract.isTreeUri(uri))throw new SecurityException();getContentResolver().takePersistableUriPermission(uri,Intent.FLAG_GRANT_READ_URI_PERMISSION);String old=prefs.p.getString("tree","");if(!prefs.p.edit().putString("tree",uri.toString()).commit())throw new IOException();if(!old.isEmpty()&&!old.equals(uri.toString()))try{getContentResolver().releasePersistableUriPermission(Uri.parse(old),Intent.FLAG_GRANT_READ_URI_PERMISSION);}catch(Exception ignored){}notifyRoots();home();}catch(Exception e){toast("Could not connect folder");}}else if(req==FILES){ArrayList<Uri> inputs=new ArrayList<>();if(data.getClipData()!=null){for(int k=0;k<data.getClipData().getItemCount();k++)inputs.add(data.getClipData().getItemAt(k).getUri());}else if(data.getData()!=null)inputs.add(data.getData());route=-1;makeScreen("Private share","Inspecting selected files");process(inputs,-1);}}
+    void process(ArrayList<Uri> inputs,int selectedRoute){if(busy)return;status=label("Verifying files…",16,Color.WHITE);if(inputs.isEmpty()||inputs.size()>20){status.setText("Select 1–20 files. Nothing sent.");button("Back",this::home);return;}busy=true;worker.execute(()->{ArrayList<SafeFiles.Export> done=new ArrayList<>();String failure=null;boolean visionReviewNeeded=false;int policy=prefs.policy(selectedRoute);try{Sanitizer.Rules rules=prefs.rules(selectedRoute);visionReviewNeeded=VisionScan.available()&&(rules.india||rules.dictionary.length>0);for(Uri u:inputs){if(Thread.currentThread().isInterrupted())throw new InterruptedException();done.add(SafeFiles.process(this,u,rules,policy==0));}}catch(Exception e){failure=e instanceof IOException?e.getMessage():"Processing or permission error";}catch(OutOfMemoryError e){failure="File exceeds available device memory";}if(failure!=null){for(SafeFiles.Export x:done)x.file.delete();}final String error=failure;final boolean reviewVision=visionReviewNeeded;runOnUiThread(()->{busy=false;if(isDestroyed()){for(SafeFiles.Export x:done)x.file.delete();return;}if(error!=null){status.setText("Blocked: "+error+"\nNo original or partial batch was forwarded.");button("Back",this::home);return;}exports.clear();exports.addAll(done);ArrayList<Sanitizer.Result> summaries=new ArrayList<>();StringBuilder report=new StringBuilder("Verified "+done.size()+" file(s).\n");boolean visualReview=reviewVision;boolean text=false;for(SafeFiles.Export e:done){summaries.add(e.summary);text|=!e.summary.mime.startsWith("image/");report.append("\n").append(e.summary.extension.toUpperCase(Locale.ROOT)).append(": ").append(e.summary.removed).append(" metadata blocks / text matches removed.\n").append(e.summary.coverage).append("\nSHA-256: ").append(e.digest).append("\n");}List<String> findings=Sanitizer.batchFindings(summaries);boolean protectedMatch=false;for(Sanitizer.Result summary:summaries)if(summary.correlations.stream().anyMatch(k->k.startsWith("Protected source byte-pattern")))protectedMatch=true;if(protectedMatch)report.append("\nA protected term byte-pattern was present in source image bytes; absent from verified output by the same byte check. Not OCR.\n");if(!findings.isEmpty()){report.append("\nShared identifiers in source files (hashed in memory):\n");for(String f:findings)report.append("• ").append(f).append('\n');}else report.append("\nNo repeated supported metadata values detected.\n");status.setText(report);if(text){label("Text output review is required. Redaction is heuristic; inspect all output before sending.",15,0xffffc983);Set<File> reviewed=new HashSet<>();int textCount=0;for(SafeFiles.Export e:done)if(!e.summary.mime.startsWith("image/")||visualReview)textCount++;final int required=textCount;CheckBox ack=new CheckBox(this);ack.setEnabled(false);for(int idx=0;idx<done.size();idx++){final SafeFiles.Export e=done.get(idx);if(!e.summary.mime.startsWith("image/"))button("Review redacted file "+(idx+1),()->preview(e.file,()->{reviewed.add(e.file);ack.setEnabled(reviewed.size()==required);}));else if(visualReview)button("Review image "+(idx+1),()->previewImage(e.file,()->{reviewed.add(e.file);ack.setEnabled(reviewed.size()==required);}));}ack.setText("I reviewed the outputs and understand unknown secrets may remain");ack.setTextColor(Color.WHITE);body.addView(ack);forward=button("Share verified copies",()->share(selectedRoute));forward.setEnabled(false);ack.setOnCheckedChangeListener((v,checked)->forward.setEnabled(checked));}else{forward=button("Share verified copies",()->share(selectedRoute));if(visualReview){label("Visual scan is not a guarantee. Review the sanitized images before forwarding.",15,0xffffc983);Set<File> reviewedImages=new HashSet<>();CheckBox ackImages=new CheckBox(this);ackImages.setText("I reviewed the sanitized images");ackImages.setTextColor(Color.WHITE);ackImages.setEnabled(false);forward.setEnabled(false);for(int idx=0;idx<done.size();idx++){final SafeFiles.Export e=done.get(idx);button("Review image "+(idx+1),()->previewImage(e.file,()->{reviewedImages.add(e.file);ackImages.setEnabled(reviewedImages.size()==done.size());}));}body.addView(ackImages);ackImages.setOnCheckedChangeListener((v,checked)->forward.setEnabled(checked));}else if(selectedRoute>=0&&policy!=2||selectedRoute<0&&prefs.p.getBoolean("quick_share",true)&&(Intent.ACTION_SEND.equals(getIntent().getAction())||Intent.ACTION_SEND_MULTIPLE.equals(getIntent().getAction())))share(selectedRoute);}button("Back to settings",this::home);});});}
+    void previewImage(File f,Runnable reviewed){try{android.graphics.BitmapFactory.Options o=new android.graphics.BitmapFactory.Options();o.inJustDecodeBounds=true;android.graphics.BitmapFactory.decodeFile(f.getAbsolutePath(),o);int sample=1;while(Math.max(o.outWidth,o.outHeight)/sample>1600)sample*=2;o.inJustDecodeBounds=false;o.inSampleSize=sample;android.graphics.Bitmap b=android.graphics.BitmapFactory.decodeFile(f.getAbsolutePath(),o);if(b==null)throw new IOException();ImageView image=new ImageView(this);image.setAdjustViewBounds(true);image.setImageBitmap(b);AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Sanitized image preview").setView(image).setPositiveButton("Reviewed",(d,w)->reviewed.run()).create();dialog.setOnDismissListener(d->{image.setImageDrawable(null);b.recycle();});dialog.show();}catch(Exception e){toast("Image preview unavailable");}}
+    void preview(File f,Runnable reviewed){try(InputStream in=new FileInputStream(f)){byte[] content=Sanitizer.read(in);String s;if(f.getName().endsWith(".zip")){StringBuilder archive=new StringBuilder();ArchiveRedactor.preview(content,archive,0);s=archive.toString();}else s=new String(content,java.nio.charset.StandardCharsets.UTF_8);if(s.length()>100000){toast("Text too large for in-app review; sharing disabled");if(forward!=null)forward.setEnabled(false);return;}TextView t=new TextView(this);t.setTextIsSelectable(false);t.setText(s);t.setPadding(dp(16),dp(12),dp(16),dp(12));ScrollView sv=new ScrollView(this);sv.addView(t);new AlertDialog.Builder(this).setTitle("Redacted copy").setView(sv).setPositiveButton("Reviewed",(d,w)->reviewed.run()).show();}catch(Exception e){toast("Preview unavailable");}}
+    static Intent outgoingIntent(List<SafeFiles.Export> exports,int selectedRoute)throws IOException{if(exports.isEmpty())throw new IOException("No exports");ArrayList<Uri> uris=new ArrayList<>();String mime=exports.get(0).summary.mime;boolean image=true;for(SafeFiles.Export e:exports){if(!e.file.isFile()||!SafeFiles.neutral(e.file.getName()))throw new IOException("Export expired or invalid");uris.add(SafeFiles.uri(e.file));if(!mime.equals(e.summary.mime))mime="*/*";image&=e.summary.mime.startsWith("image/");}if(image&&mime.equals("*/*"))mime="image/*";Intent i=new Intent(uris.size()==1?Intent.ACTION_SEND:Intent.ACTION_SEND_MULTIPLE);i.setType(mime);if(uris.size()==1)i.putExtra(Intent.EXTRA_STREAM,uris.get(0));else i.putParcelableArrayListExtra(Intent.EXTRA_STREAM,uris);ClipData clip=ClipData.newRawUri("Verified private file",uris.get(0));for(int j=1;j<uris.size();j++)clip.addItem(new ClipData.Item(uris.get(j)));i.setClipData(clip);i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);if(selectedRoute>=0)i.setPackage(Prefs.PACKAGES[selectedRoute]);return i;}
+    Intent chooser(Intent i){Intent chooser=Intent.createChooser(i,"Share verified files");ComponentName[] excluded=new ComponentName[Prefs.ALIASES.length+1];excluded[0]=new ComponentName(this,MainActivity.class);for(int k=0;k<Prefs.ALIASES.length;k++)excluded[k+1]=new ComponentName(this,getPackageName()+"."+Prefs.ALIASES[k]);chooser.putExtra(Intent.EXTRA_EXCLUDE_COMPONENTS,excluded);return chooser;}
+    void share(int selectedRoute){try{Intent i=outgoingIntent(exports,selectedRoute);try{startActivity(selectedRoute>=0?i:chooser(i));}catch(ActivityNotFoundException e){toast("Destination unavailable. Choose another app.");i.setPackage(null);startActivity(chooser(i));}}catch(Exception e){toast("Export unavailable. Process files again.");}}
+    void toast(String s){Toast.makeText(this,s,Toast.LENGTH_LONG).show();}
+    @Override protected void onDestroy(){worker.shutdownNow();super.onDestroy();}
 }

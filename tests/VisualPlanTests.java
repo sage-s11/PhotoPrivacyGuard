@@ -1,0 +1,9 @@
+package com.photoprivacy.guard;
+import java.nio.file.*;import java.util.*;
+public final class VisualPlanTests {
+    static void check(boolean b,String s){if(!b)throw new AssertionError(s);System.out.println("PASS "+s);}
+    public static void main(String[] args)throws Exception{List<VisualPlan.Line> lines=new ArrayList<>();for(String line:Files.readAllLines(Path.of(args[0]))){String[] p=line.split("\t",5);lines.add(new VisualPlan.Line(p[4],new VisualPlan.Box(Integer.parseInt(p[0]),Integer.parseInt(p[1]),Integer.parseInt(p[2]),Integer.parseInt(p[3]))));}
+        Sanitizer.Rules off=new Sanitizer.Rules(false,false,new String[0]),india=new Sanitizer.Rules(false,true,new String[0]),all=new Sanitizer.Rules(false,true,new String[]{"Project Nebula"});check(VisualPlan.textBoxes(lines,off,1200,900).isEmpty(),"visual pattern detection OFF");List<VisualPlan.Box> indiaBoxes=VisualPlan.textBoxes(lines,india,1200,900);check(indiaBoxes.size()>=2,"real OCR recognized Indian identifiers");List<VisualPlan.Box> boxes=VisualPlan.textBoxes(lines,all,1200,900);check(boxes.size()>indiaBoxes.size(),"real OCR recognized personal dictionary term");
+        List<VisualPlan.Line> split=Arrays.asList(new VisualPlan.Line("Aadhaar 2345",new VisualPlan.Box(10,10,200,40)),new VisualPlan.Line("6789 0123",new VisualPlan.Box(10,45,200,80)));check(!VisualPlan.textBoxes(split,india,1200,900).isEmpty(),"identifier split across adjacent OCR lines");
+        VisualPlan.Box qr=VisualPlan.qrBox(new float[]{782,782,958},new float[]{688,512,512},1200,900);check(qr.left<=750&&qr.top<=480&&qr.right>=990&&qr.bottom>=720,"QR finder geometry conservatively covers entire code");boxes.add(qr);List<String> rows=new ArrayList<>();for(VisualPlan.Box b:boxes)rows.add(b.left+"\t"+b.top+"\t"+b.right+"\t"+b.bottom);Files.write(Path.of(args[1]),rows);}
+}

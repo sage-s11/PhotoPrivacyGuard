@@ -1,0 +1,8 @@
+app/src/vision/assets/tessdata/eng.traineddata: OK
+PASS visual pattern detection OFF
+PASS real OCR recognized Indian identifiers
+PASS real OCR recognized personal dictionary term
+PASS identifier split across adjacent OCR lines
+PASS QR finder geometry conservatively covers entire code
+PASS independent OCR rescans masked screenshot; safe heading retained
+PASS independent OpenCV QR decoding before and after mask

@@ -1,0 +1,11 @@
+package com.photoprivacy.guard;
+import android.content.Context;
+import android.graphics.*;
+import com.google.zxing.BarcodeFormat;
+import com.google.zxing.qrcode.QRCodeWriter;
+import com.google.zxing.common.BitMatrix;
+import java.io.*;
+import java.util.*;
+final class VisionTestHook {
+    static void run(Context c)throws Exception{Bitmap b=Bitmap.createBitmap(1200,900,Bitmap.Config.ARGB_8888);try{Canvas canvas=new Canvas(b);canvas.drawColor(Color.WHITE);Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);p.setColor(Color.BLACK);p.setTextSize(60);p.setTypeface(Typeface.create("sans-serif",Typeface.NORMAL));canvas.drawText("PAN ABCDE1234F",50,120,p);canvas.drawText("Aadhaar 2345 6789 0123",50,240,p);canvas.drawText("Project Nebula",50,360,p);canvas.drawText("Safe heading",50,820,p);BitMatrix qr=new QRCodeWriter().encode("SYNTHETIC_QR_VALUE",BarcodeFormat.QR_CODE,240,240);int[] pix=new int[240*240];for(int y=0;y<240;y++)for(int x=0;x<240;x++)pix[y*240+x]=qr.get(x,y)?Color.BLACK:Color.WHITE;b.setPixels(pix,0,240,750,480,240,240);Sanitizer.Rules off=new Sanitizer.Rules(false,false,new String[0]),on=new Sanitizer.Rules(false,true,new String[]{"Project Nebula"});ByteArrayOutputStream out=new ByteArrayOutputStream();if(!b.compress(Bitmap.CompressFormat.PNG,100,out))throw new IOException("Encode test image");Sanitizer.Result original=Sanitizer.clean(out.toByteArray(),"synthetic.png","image/png",off);if(!Arrays.equals(original.bytes,VisionScan.apply(c,original,off).bytes))throw new AssertionError("Visual mode must not change image while OFF");List<VisualPlan.Box> boxes=VisionScan.detect(c,b,on);if(boxes.size()<4)throw new AssertionError("Expected three recognized text regions and QR; got "+boxes.size());Sanitizer.Result result=VisionScan.apply(c,original,on);if(result.removed<=original.removed)throw new AssertionError("No visual redactions reported");Bitmap clean=VisionScan.decode(result.bytes);try{if(clean.getPixel(870,600)!=Color.BLACK)throw new AssertionError("QR was not covered");if(!VisionScan.detect(c,clean,on).isEmpty())throw new AssertionError("Recognized visual findings remain");if(clean.getPixel(10,10)!=Color.WHITE)throw new AssertionError("Unrelated background modified");}finally{clean.recycle();}}finally{b.recycle();}}
+}

@@ -1,7 +1,1 @@
-<resources>
-    <style name="Theme.PhotoPrivacyGuard" parent="Theme.MaterialComponents.DayNight.DarkActionBar">
-        <item name="colorPrimary">#1976D2</item>
-        <item name="colorPrimaryVariant">#1565C0</item>
-        <item name="colorOnPrimary">#FFFFFF</item>
-    </style>
-</resources>
+<resources><style name="Theme.PhotoPrivacyGuard" parent="android:style/Theme.Material.NoActionBar"><item name="android:fontFamily">sans</item><item name="android:colorAccent">#8CDBB5</item><item name="android:windowLightStatusBar">false</item><item name="android:windowBackground">#102B25</item></style></resources>

@@ -1,0 +1,79 @@
+PASS baseline.jpg metadata removed
+PASS baseline.jpg private marker absent
+PASS baseline.jpg output verified
+PASS baseline.jpg idempotent
+PASS baseline.jpg truncation blocked
+PASS progressive.jpg metadata removed
+PASS progressive.jpg private marker absent
+PASS progressive.jpg output verified
+PASS progressive.jpg idempotent
+PASS progressive.jpg truncation blocked
+PASS rotated.jpg metadata removed
+PASS rotated.jpg private marker absent
+PASS rotated.jpg output verified
+PASS rotated.jpg idempotent
+PASS rotated.jpg truncation blocked
+PASS metadata.png metadata removed
+PASS metadata.png private marker absent
+PASS metadata.png output verified
+PASS metadata.png idempotent
+PASS metadata.png truncation blocked
+PASS palette.png metadata removed
+PASS palette.png private marker absent
+PASS palette.png output verified
+PASS palette.png idempotent
+PASS palette.png truncation blocked
+PASS cross-file author correlation
+PASS cross-file device correlation
+PASS cross-file GPS correlation
+PASS single image has no cross-file findings
+PASS PNG CRC mismatch blocked
+PASS trailing compressed PNG payload blocked
+PASS APNG blocked
+PASS CMYK blocked
+PASS unsupported PDF blocked
+PASS empty blocked
+PASS size limit enforced
+PASS both optional tools OFF blocks plain text
+PASS diagnostic pattern removal
+PASS India OFF leaves India-only patterns
+PASS India pattern removed: ABCDE1234F
+PASS India pattern removed: 2345 6789 0123
+PASS India pattern removed: ABCD0123456
+PASS India pattern removed: synthetic@upi
+PASS India pattern removed: 9876543210
+PASS India pattern removed: KA01AB1234
+PASS India pattern removed: 27ABCDE1234F1Z5
+PASS diagnostics OFF leaves unrelated secret
+PASS dictionary case-insensitive redaction
+PASS dictionary alone does not enable diagnostics
+PASS cross-file sensitive text correlation
+PASS multiline private key blocked
+PASS invalid UTF-8 blocked
+PASS binary masquerading as text blocked
+PASS independent verifier rejects unsanitized JPEG
+PASS independent verifier rejects unsanitized PNG
+PASS HAR OFF blocks structured input
+PASS HAR headers, cookies, URL tokens and bodies removed
+PASS nested JSON credentials, dictionary and Indian identifiers removed
+PASS duplicate JSON keys rejected
+PASS malformed JSON rejected
+PASS diagnostic ZIP OFF blocks archive
+PASS recursive ZIP rebuilt
+PASS recursive ZIP review contains sanitized text
+PASS archive containing unsupported format blocked
+PASS PDF disguised as text blocked
+PASS structured file cannot bypass diagnostics toggle using MIME
+PASS numbered filename correlation
+PASS timeline exposure warning
+PASS dictionary matches removed image metadata byte pattern
+TOTAL JAVA CHECKS PASSED: 69
+PASS Pillow independent decode, exact pixels, orientation and metadata: baseline.jpg
+PASS Pillow independent decode, exact pixels, orientation and metadata: progressive.jpg
+PASS Pillow independent decode, exact pixels, orientation and metadata: rotated.jpg
+PASS Pillow independent decode, exact pixels, orientation and metadata: metadata.png
+PASS Pillow independent decode, exact pixels, orientation and metadata: palette.png
+TOTAL INDEPENDENT IMAGE CHECKS PASSED: 5
+PASS Python independent HAR parse and redaction checks
+PASS Python independent JSON parse and field checks
+PASS Python independent ZIP names, comments, nested redaction and pixels
