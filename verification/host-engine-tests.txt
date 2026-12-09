@@ -23,10 +23,46 @@ PASS palette.png private marker absent
 PASS palette.png output verified
 PASS palette.png idempotent
 PASS palette.png truncation blocked
+PASS metadata.webp metadata removed
+PASS metadata.webp private marker absent
+PASS metadata.webp output verified
+PASS metadata.webp idempotent
+PASS metadata.webp truncation blocked
+PASS alpha.webp metadata removed
+PASS alpha.webp private marker absent
+PASS alpha.webp output verified
+PASS alpha.webp idempotent
+PASS alpha.webp truncation blocked
+PASS lossless.webp metadata removed
+PASS lossless.webp private marker absent
+PASS lossless.webp output verified
+PASS lossless.webp idempotent
+PASS lossless.webp truncation blocked
 PASS cross-file author correlation
 PASS cross-file device correlation
 PASS cross-file GPS correlation
 PASS single image has no cross-file findings
+PASS invalid EXIF orientation 0 discarded, image unchanged
+PASS invalid EXIF orientation 9 discarded, image unchanged
+PASS invalid EXIF orientation 65535 discarded, image unchanged
+PASS wrong orientation type discarded
+PASS wrong orientation count discarded
+PASS structurally invalid EXIF still blocked
+PASS valid orientation 2 preserved
+PASS valid orientation 3 preserved
+PASS valid orientation 4 preserved
+PASS valid orientation 5 preserved
+PASS valid orientation 6 preserved
+PASS valid orientation 7 preserved
+PASS valid orientation 8 preserved
+PASS mirror nested path hierarchy
+PASS mirror rejects special path segments
+PASS neutral mirror identifiers and filename
+PASS stable distinct document IDs
+PASS mirror format allowlist
+PASS animated WebP blocked
+PASS rotated WebP blocked
+PASS independent verifier rejects unsanitized WebP
 PASS PNG CRC mismatch blocked
 PASS trailing compressed PNG payload blocked
 PASS APNG blocked
@@ -67,13 +103,16 @@ PASS structured file cannot bypass diagnostics toggle using MIME
 PASS numbered filename correlation
 PASS timeline exposure warning
 PASS dictionary matches removed image metadata byte pattern
-TOTAL JAVA CHECKS PASSED: 69
+TOTAL JAVA CHECKS PASSED: 105
 PASS Pillow independent decode, exact pixels, orientation and metadata: baseline.jpg
 PASS Pillow independent decode, exact pixels, orientation and metadata: progressive.jpg
 PASS Pillow independent decode, exact pixels, orientation and metadata: rotated.jpg
 PASS Pillow independent decode, exact pixels, orientation and metadata: metadata.png
 PASS Pillow independent decode, exact pixels, orientation and metadata: palette.png
-TOTAL INDEPENDENT IMAGE CHECKS PASSED: 5
+PASS Pillow independent decode, exact pixels, orientation and metadata: metadata.webp
+PASS Pillow independent decode, exact pixels, orientation and metadata: alpha.webp
+PASS Pillow independent decode, exact pixels, orientation and metadata: lossless.webp
+TOTAL INDEPENDENT IMAGE CHECKS PASSED: 8
 PASS Python independent HAR parse and redaction checks
 PASS Python independent JSON parse and field checks
 PASS Python independent ZIP names, comments, nested redaction and pixels

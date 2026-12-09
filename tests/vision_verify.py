@@ -12,5 +12,5 @@ print('PASS independent OCR rescans masked screenshot; safe heading retained')
 try:
     import cv2
     old=cv2.imread(str(p/'screenshot.png'));new=cv2.imread(str(p/'redacted.png'));det=cv2.QRCodeDetector();decoded=det.detectAndDecode(old)[0]
-    if decoded:assert decoded=='SYNTHETIC_QR_VALUE' and det.detectAndDecode(new)[0]=='';print('PASS independent OpenCV QR decoding before and after mask')
+    assert decoded=='SYNTHETIC_QR_VALUE' and det.detectAndDecode(new)[0]=='';print('PASS independent OpenCV QR decoding before and after mask')
 except ImportError:pass

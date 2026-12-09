@@ -1,31 +1,28 @@
 plugins { id("com.android.application") }
-val withVision = providers.gradleProperty("guardVision").orNull == "true"
-val visionAbi = providers.gradleProperty("guardVisionAbi").orElse("arm64-v8a").get()
+// One product. CI can narrow ABIs for emulator testing only.
+val guardAbis = providers.gradleProperty("guardAbis").orElse("arm64-v8a,armeabi-v7a").get().split(",")
 android {
     namespace = "com.photoprivacy.guard"
-    compileSdk = if (withVision) 35 else 34
+    compileSdk = 35
     defaultConfig {
         applicationId = "com.photoprivacy.guard"
         minSdk = 26
         targetSdk = 34
-        versionCode = 2
-        versionName = "2.0-beta1"
+        versionCode = 3
+        versionName = "2.1-beta1"
         testInstrumentationRunner = "com.photoprivacy.guard.GuardInstrumentation"
-        if (withVision) { ndk { abiFilters.add(visionAbi) } }
+        ndk { abiFilters.addAll(guardAbis) }
     }
     sourceSets.getByName("main") {
-        java.srcDir(if (withVision) "src/vision/java" else "src/lite/java")
-        if (withVision) assets.srcDir("src/vision/assets")
+        java.srcDir("src/vision/java")
+        assets.srcDir("src/vision/assets")
     }
-    sourceSets.getByName("androidTest") { java.srcDir(if (withVision) "src/visionAndroidTest/java" else "src/liteAndroidTest/java") }
-    if (withVision) { packaging { jniLibs { useLegacyPackaging = true } } }
+    sourceSets.getByName("androidTest") { java.srcDir("src/visionAndroidTest/java") }
+    packaging { jniLibs { useLegacyPackaging = true } }
     buildTypes { release { isMinifyEnabled = true; isShrinkResources = true; proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro") } }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
 }
-
-if (withVision) {
-    dependencies {
-        implementation("cz.adaptech.tesseract4android:tesseract4android:4.9.0")
-        implementation("com.google.zxing:core:3.5.3")
-    }
+dependencies {
+    implementation("cz.adaptech.tesseract4android:tesseract4android:4.9.0")
+    implementation("com.google.zxing:core:3.5.3")
 }

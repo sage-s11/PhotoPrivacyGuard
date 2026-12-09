@@ -1,1 +1,1 @@
-Java syntax parsed: 20 files (Android symbols not resolved)
+Parsed Java source files: 23

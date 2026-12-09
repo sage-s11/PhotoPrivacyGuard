@@ -2,7 +2,7 @@ from pathlib import Path
 from PIL import Image, ImageChops, ImageOps
 import sys, struct
 p=Path(sys.argv[1]); count=0
-for name in ['baseline.jpg','progressive.jpg','rotated.jpg','metadata.png','palette.png']:
+for name in ['baseline.jpg','progressive.jpg','rotated.jpg','metadata.png','palette.png','metadata.webp','alpha.webp','lossless.webp']:
     a=Image.open(p/name);b=Image.open(p/('clean-'+name));a.load();b.load()
     assert ImageChops.difference(a.convert('RGBA'),b.convert('RGBA')).getbbox() is None, name # also compare raw bytes below
     assert a.convert('RGBA').tobytes()==b.convert('RGBA').tobytes(),name

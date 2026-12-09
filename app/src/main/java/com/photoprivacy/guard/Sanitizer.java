@@ -40,10 +40,11 @@ public final class Sanitizer {
         Result r;
         if(input.length>=2&&u(input,0)==255&&u(input,1)==216)r=jpeg(input);
         else if(starts(input,0,PNG))r=png(input);
+        else if(Webp.signature(input))r=Webp.clean(input);
         else if(ArchiveRedactor.isZip(input)){if(!rules.diagnostics)throw bad("Enable technical support mode for diagnostic ZIP");r=ArchiveRedactor.clean(input,rules,0,new ArchiveRedactor.Budget());}
         else if(isJsonName(name,mime)){if(!rules.diagnostics)throw bad("Enable technical support mode for JSON/HAR");r=JsonRedactor.clean(input,name,rules);}
         else if((rules.diagnostics||rules.india||rules.dictionary.length>0)&&isTextName(name,mime)){if(ascii(input,0,"%PDF-")||ascii(input,0,"{\\rtf")||ascii(input,0,"<?xml")||ascii(input,0,"<svg"))throw bad("Unsupported document masquerading as text");r=text(input,rules);}
-        else throw bad("Unsupported format. JPEG and static PNG supported; enable the appropriate optional tool for logs, JSON/HAR and diagnostic ZIP. No original will be sent.");
+        else throw bad("Unsupported format. JPEG, static PNG and static WebP supported; enable the appropriate optional tool for logs, JSON/HAR and diagnostic ZIP. No original will be sent.");
         if(r.mime.startsWith("image/")){
             // Independent structural pass; no optional metadata segments may survive.
             Verifier.verify(r.bytes,r.mime);
@@ -80,7 +81,7 @@ public final class Sanitizer {
         return new Result(out.toByteArray(),"image/jpeg","jpg",removed,keys,"JPEG APP/COM and trailing bytes removed (only minimal orientation retained if needed); compressed scan data retained. ICC profiles removed; colour may change. Visible content and steganography not checked.");
     }
     static byte[] orientationBlock(int value){return new byte[]{(byte)255,(byte)225,0,34,69,120,105,102,0,0,77,77,0,42,0,0,0,8,0,1,1,18,0,3,0,0,0,1,0,(byte)value,0,0,0,0,0,0};}
-    private static int inspectExif(byte[] b,int start,int end,Set<String> keys)throws IOException{
+    static int inspectExif(byte[] b,int start,int end,Set<String> keys)throws IOException{
         if(end-start<8)throw bad("Malformed EXIF");boolean little=ascii(b,start,"II");if(!little&&!ascii(b,start,"MM"))throw bad("Invalid EXIF byte order");
         ByteBuffer q=ByteBuffer.wrap(b,start,end-start).slice().order(little?ByteOrder.LITTLE_ENDIAN:ByteOrder.BIG_ENDIAN);
         if((q.getShort(2)&65535)!=42)throw bad("Invalid EXIF header");long off=q.getInt(4)&0xffffffffL;
@@ -89,7 +90,7 @@ public final class Sanitizer {
     private static void inspectIfd(ByteBuffer q,long off,Set<String> keys,Set<Long> seen,int depth,int[] orientation)throws IOException{
         if(off==0)return;if(depth>4||!seen.add(off)||off>q.limit()-2)throw bad("Invalid EXIF directory");int p=(int)off,n=q.getShort(p)&65535;if(n>512||p+2L+12L*n+4>q.limit())throw bad("Invalid EXIF entries");
         for(int i=0;i<n;i++){int e=p+2+i*12,tag=q.getShort(e)&65535,typ=q.getShort(e+2)&65535;long count=q.getInt(e+4)&0xffffffffL;
-            if(tag==274&&depth==0){int v=q.getShort(e+8)&65535;if(typ!=3||count!=1||v<1||v>8)throw bad("Invalid EXIF orientation");orientation[0]=v;}
+            if(tag==274&&depth==0){int v=q.getShort(e+8)&65535;if(typ==3&&count==1&&v>=1&&v<=8)orientation[0]=v;}
             if((tag==34665||tag==34853)&&typ==4&&count==1){long sub=q.getInt(e+8)&0xffffffffL;if(tag==34853&&sub>0&&sub<=q.limit()-2){int k=(int)sub,entries=q.getShort(k)&65535;if(k+2L+12L*entries<=q.limit()){for(int j=0;j<entries;j++){int x=k+2+12*j,t=q.getShort(x)&65535;if(t>=1&&t<=4){int type=q.getShort(x+2)&65535;long c=q.getInt(x+4)&0xffffffffL;addExifValue(q,x,type,c,keys,"Repeated GPS component "+t);}}}}inspectIfd(q,sub,keys,seen,depth+1,orientation);}
             String kind=tag==42033||tag==42037?"Repeated device serial":tag==315?"Repeated author":tag==306||tag==36867||tag==36868?"Repeated timestamp":tag==271||tag==272?"Repeated camera model/make":null;
             if(kind!=null)addExifValue(q,e,typ,count,keys,kind);

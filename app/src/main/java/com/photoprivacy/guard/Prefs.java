@@ -17,6 +17,10 @@ final class Prefs {
     static final String KEY="privacy_dictionary_v2";
     final SharedPreferences p;
     Prefs(Context c){p=c.getSharedPreferences("privacy_v2",Context.MODE_PRIVATE);}
+    boolean autoMedia(){return p.getBoolean("auto_media",true);}
+    boolean silent(){return p.getBoolean("silent",true);}
+    boolean secure(){return p.getBoolean("secure_screen",false);}
+    java.util.Set<String> trees(){java.util.Set<String> a=new java.util.LinkedHashSet<>(p.getStringSet("trees",java.util.Collections.emptySet()));String old=p.getString("tree","");if(!old.isEmpty())a.add(old);return a;}
     boolean diag(){return p.getBoolean("diagnostics",false);} boolean india(){return p.getBoolean("india",false);}
     int policy(int route){return p.getInt("policy_"+route,route<0?2:0);}
     Sanitizer.Rules rules(int route)throws Exception{boolean text=policy(route)!=0;return new Sanitizer.Rules(text&&diag(),india(),dictionary());}

@@ -1,3 +1,1 @@
-PASS YAML parse + shell syntax: .github/workflows/build-apk.yml
-PASS YAML parse + shell syntax: .github/workflows/build-vision.yml
-PASS XML parse for all Android resources/manifests
+XML, YAML and Bash syntax checks passed

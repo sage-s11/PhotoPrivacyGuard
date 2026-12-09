@@ -5,3 +5,10 @@ local.properties
 *.iml
 *.jks
 *.keystore
+*.apk
+*.apk.idsig
+*.p12
+*.jks.b64
+SHA256SUMS
+apk-size.txt
+signing-report.txt

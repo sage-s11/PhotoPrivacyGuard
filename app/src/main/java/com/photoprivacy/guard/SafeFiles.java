@@ -13,8 +13,8 @@ final class SafeFiles {
     static final long TTL=24*60*60*1000L;
     static File dir(Context c)throws IOException{File d=new File(c.getCacheDir(),"verified-v2");if(!d.isDirectory()&&!d.mkdirs())throw new IOException("Cache unavailable");return d;}
     static void purge(Context c,boolean all)throws IOException{File[] fs=dir(c).listFiles();if(fs!=null)for(File f:fs)if(all||System.currentTimeMillis()-f.lastModified()>TTL)f.delete();}
-    static boolean neutral(String n){return n!=null&&n.matches("private_[a-f0-9]{32}\\.(jpg|png|txt|json|har|zip)");}
-    static String mime(String name){return name.endsWith(".jpg")?"image/jpeg":name.endsWith(".png")?"image/png":name.endsWith(".zip")?"application/zip":name.endsWith(".json")||name.endsWith(".har")?"application/json":"text/plain";}
+    static boolean neutral(String n){return n!=null&&n.matches("private_[a-f0-9]{32}\\.(jpg|png|webp|txt|json|har|zip)");}
+    static String mime(String name){return name.endsWith(".jpg")?"image/jpeg":name.endsWith(".png")?"image/png":name.endsWith(".webp")?"image/webp":name.endsWith(".zip")?"application/zip":name.endsWith(".json")||name.endsWith(".har")?"application/json":"text/plain";}
     static File resolve(Context c,Uri uri)throws IOException{if(!AUTH.equals(uri.getAuthority())||uri.getPathSegments().size()!=1||!neutral(uri.getLastPathSegment()))throw new FileNotFoundException("Unknown export");File f=new File(dir(c),uri.getLastPathSegment());if(!f.isFile())throw new FileNotFoundException("Export expired");return f;}
     static Uri uri(File f){return new Uri.Builder().scheme("content").authority(AUTH).appendPath(f.getName()).build();}
     static String originalName(Context c,Uri uri){try(Cursor q=c.getContentResolver().query(uri,new String[]{OpenableColumns.DISPLAY_NAME},null,null,null)){if(q!=null&&q.moveToFirst())return q.getString(0);}catch(Exception ignored){}return "";}

@@ -28,3 +28,11 @@ with zipfile.ZipFile(mem,'w',zipfile.ZIP_DEFLATED) as z:z.writestr('SYNTHETIC_PR
 with zipfile.ZipFile(p/'diagnostic.zip','w',zipfile.ZIP_DEFLATED) as z:
     z.comment=b'SYNTHETIC_PRIVATE archive comment';z.writestr('SYNTHETIC_PRIVATE/log.txt','password=SYNTHETIC_PRIVATE_LOG\nstatus=ok');z.writestr('SYNTHETIC_PRIVATE/photo.jpg',(p/'baseline.jpg').read_bytes());z.writestr('SYNTHETIC_PRIVATE/deep.zip',mem.getvalue())
 with zipfile.ZipFile(p/'unsupported.zip','w') as z:z.writestr('file.pdf',b'%PDF-1.7')
+
+# Static WebP: lossy, lossless, alpha and rejected variants.
+webexif=Image.Exif();webexif[271]='SYNTHETIC_PRIVATE maker';webexif[274]=1
+rgba=im.convert('RGBA');rgba.putalpha(Image.linear_gradient('L').resize(im.size))
+for name,source,lossless in [('metadata.webp',im,False),('alpha.webp',rgba,False),('lossless.webp',rgba,True)]:
+    f=p/name;source.save(f,format='WEBP',lossless=lossless,quality=91,exif=webexif,xmp=b'<xmp>SYNTHETIC_PRIVATE</xmp>');f.write_bytes(f.read_bytes()+b'SYNTHETIC_PRIVATE trailer')
+webexif[274]=6;im.save(p/'rotated.webp',exif=webexif)
+im.save(p/'animated.webp',save_all=True,append_images=[Image.new('RGB',im.size,'red')],duration=100,loop=0)
